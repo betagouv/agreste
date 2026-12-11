@@ -22,6 +22,7 @@ from publications.taxonomy import (
 )
 from sites_conformes.blog.models import BlogEntryPage, BlogIndexPage, Person
 from sites_conformes.core.models import Tag
+from sites_conformes.core.services.url_params import get_param_year
 
 
 class Collection(AbstractTaxonomy):
@@ -383,7 +384,7 @@ class PublicationIndexPage(BlogIndexPage):
             posts = posts.filter(authors=author)
             extra_title = _("Posts written by") + f" {author.name}"
 
-        year = request.GET.get("year")
+        year = get_param_year(request)
         if year:
             posts = posts.filter(date__year=year)
             extra_title = _("Posts published in %(year)s") % {"year": year}
