@@ -27,7 +27,7 @@ dependencies = [
     "dj-database-url>=3.0.0",
     "gunicorn>=23.0.0",
     "dj-static>=0.0.6",
-    "whitenoise<7.0,>=6.6",
+    "whitenoise[brotli]<7.0,>=6.6",
     "wagtailmenus>=4.0.3",
     "wagtail-markdown>=0.12.1",
     "unidecode>=1.4.0",
@@ -42,7 +42,7 @@ dependencies = [
     "mozilla-django-oidc>=4.0.1",
     "wand>=0.6.13",
     "wagtail-honeypot>=1.2.1",
-    "sentry-sdk[django]>=2.61.0",
+    "sentry-sdk[django]>=2.61.0,<3",
     "wagtail-2fa==1.8.0",
     "packaging>=26.3",
     "requests>=2.34.2",
@@ -60,7 +60,7 @@ dev = [
     "deptry>=0.25.1",
     "django-compressor>=4.5.1",
     "django-debug-toolbar>=5.2.0",
-    "djlint>=1.36.4",
+    "djlint>=1.54.0",
     "factory-boy>=3.3.3",
     "ipython>=9.3.0",
     "prek>=0.5.5",
@@ -124,7 +124,7 @@ omit = [
 profile = "django"
 max_blank_lines = 1
 blank_line_after_tag = "load"
-ignore = "H030,H031,H006,D018,T003"
+ignore = "H030,H006,D018,T003"
 indent = 2
 
 [tool.pyright]
