@@ -48,14 +48,6 @@ import_domain_whitelist:
 index:
     {{docker_cmd}} {{uv_run}} python manage.py update_index
 
-# Regenerate the search description of every page from its hero and body (pass --dry-run to preview)
-regenerate_search_descriptions +args="":
-    {{docker_cmd}} {{uv_run}} python manage.py regenerate_search_descriptions {{args}}
-
-# Add each theme's ancestors to every publication page (pass --dry-run to preview)
-add_parent_themes +args="":
-    {{docker_cmd}} {{uv_run}} python manage.py add_parent_themes {{args}}
-
 # Create .env from .env.example with a generated SECRET_KEY (never overwrites an existing .env)
 setup-env:
     #!/usr/bin/env bash
@@ -124,25 +116,6 @@ sync-tarteaucitron:
     {{docker_cmd}} npm ci
     cd scripts && bash sync_tarteaucitron.sh
 
-# During a merge: keep our deletion for "deleted by us" (DU) conflicts under path.
-# Example: just accept-deleted-by-us sites_conformes/static/lib/tarteaucitronjs
-#          just accept-deleted-by-us demo
-[group('Git')]
-accept-deleted-by-us path:
-    bash scripts/accept_deleted_by_us.sh "{{path}}"
-
-# Merge Sites Conformes tag v<version> into a fresh branch from main-agreste.
-# Resolves known Agreste paths (drops the whole demo/ tree, including new files from the tag, deleted tarteaucitron/e2e workflows, ours package.json and SECURITY.md, uv.lock).
-# Example: just merge-sc-tag 4.2.0-rc1
-[group('Git')]
-merge-sc-tag version:
-    bash scripts/merge_sc_tag.sh "{{version}}"
-
-# Bump agreste_version.txt and open a PR from main-agreste into production-agreste.
-[group('Git')]
-create-release *args:
-    bash scripts/create_release.sh {{args}}
-
 test app="":
     {{docker_cmd}} {{uv_run}} python manage.py test {{app}} --buffer --parallel --settings config.settings_test
 
@@ -169,14 +142,9 @@ web-prompt:
 
 #### Production-related recipes
 
-# Commands run by the Scalingo Procfile.
-# Note for review apps : create an admin user when the app is up:
-#   scalingo --app <review-app-name> --region osc-fr1 run python manage.py createsuperuser
-# Then log in at /cms-admin/.
+# Commands run by the Scalingo Procfile
 [group('Production')]
 scalingo-postdeploy:
-    # Review apps skip collectstatic at build; create_starter_pages needs DSFR files in staticfiles/.
-    if [ "${DISABLE_COLLECTSTATIC:-}" = "1" ]; then python manage.py collectstatic --noinput; fi
     python manage.py migrate_from_sites_faciles --no-input
     python manage.py migrate
     python manage.py create_starter_pages
@@ -308,3 +276,34 @@ docs:
 docs-build:
     uv run --no-project --with-requirements docs/requirements.txt \
         sphinx-build -b html -a docs docs/_build/html
+
+
+#### Agreste-related recipes
+# Regenerate the search description of every page from its hero and body (pass --dry-run to preview)
+[group('Agreste data migrations')]
+regenerate_search_descriptions +args="":
+    {{docker_cmd}} {{uv_run}} python manage.py regenerate_search_descriptions {{args}}
+
+# Add each theme's ancestors to every publication page (pass --dry-run to preview)
+[group('Agreste data migrations')]
+add_parent_themes +args="":
+    {{docker_cmd}} {{uv_run}} python manage.py add_parent_themes {{args}}
+
+# Merge Sites Conformes tag v<version> into a fresh branch from main-agreste.
+# Resolves known Agreste paths (drops the whole demo/ tree, including new files from the tag, deleted tarteaucitron/e2e workflows, ours package.json and SECURITY.md, uv.lock).
+# Example: just merge-sc-tag 4.2.0-rc1
+[group('Agreste merge tools')]
+merge-sc-tag version:
+    bash scripts/merge_sc_tag.sh "{{version}}"
+
+# During a merge: keep our deletion for "deleted by us" (DU) conflicts under path.
+# Example: just accept-deleted-by-us sites_conformes/static/lib/tarteaucitronjs
+#          just accept-deleted-by-us demo
+[group('Agreste merge tools')]
+accept-deleted-by-us path:
+    bash scripts/accept_deleted_by_us.sh "{{path}}"
+
+# Bump agreste_version.txt and open a PR from main-agreste into production-agreste.
+[group('Agreste merge tools')]
+create-release *args:
+    bash scripts/create_release.sh {{args}}
