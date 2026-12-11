@@ -50,6 +50,12 @@ DEBUG = getenv_bool("DEBUG", False)
 ALLOWED_HOSTS = getenv_list("ALLOWED_HOSTS", "127.0.0.1,.localhost")
 USE_X_FORWARDED_HOST = getenv_bool("USE_X_FORWARDED_HOST", False)
 
+# Behind a proxy terminating TLS, trust its X-Forwarded-Proto header so that
+# request.is_secure() and absolute URLs (e.g. ProConnect redirect_uri) use https.
+# Only enable it if the proxy always sets or overwrites this header.
+if getenv_bool("USE_X_FORWARDED_PROTO", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 HOST_PROTO = os.getenv("HOST_PROTO", "https")
 HOST_URL = os.getenv("HOST_URL", "localhost")
 HOST_PORT = os.getenv("HOST_PORT", "")
@@ -147,7 +153,7 @@ if not TESTING and DEBUG and "localhost" in HOST_URL:
 # Middleware definition
 
 MIDDLEWARE = [
-    # Must stay first so that it also wraps WhiteNoise, appended below
+    # Must stay first so that it also wraps WhiteNoise, inserted below
     "sites_conformes.core.middleware.NoIndexMiddleware",
     # Outside of the session and CSRF middlewares, to see the cookies they set
     "sites_conformes.core.middleware.PublicCacheMiddleware",
@@ -165,7 +171,11 @@ MIDDLEWARE = [
 ]
 
 if SF_USE_WHITENOISE:
-    MIDDLEWARE.append("whitenoise.middleware.WhiteNoiseMiddleware")
+    # Right after SecurityMiddleware, so that static files skip the rest of the stack
+    MIDDLEWARE.insert(
+        MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
+        "whitenoise.middleware.WhiteNoiseMiddleware",
+    )
 
 # Only add this on a dev machine, outside of tests
 if not TESTING and DEBUG and "localhost" in HOST_URL:
@@ -348,6 +358,15 @@ if os.getenv("S3_HOST"):
         "OPTIONS": options,
     }
 
+    # Opt-in: image renditions are stored public-read and served unsigned, so their URLs never expire
+    # (social media previews, long-lived caches). Original images and documents stay private.
+    if getenv_bool("S3_PUBLIC_RENDITIONS", False):
+        STORAGES["renditions"] = {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {**options, "default_acl": "public-read", "querystring_auth": False},
+        }
+        WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
+
     MEDIA_URL = f"{public_endpoint}/"
 elif SF_USE_DB_STORAGE:
     STORAGES["default"] = {
@@ -376,16 +395,6 @@ if FORCE_SCRIPT_NAME and not STATIC_URL.startswith(FORCE_SCRIPT_NAME):
     STATIC_URL = f"{FORCE_SCRIPT_NAME}/{STATIC_URL}"
 
 
-# Allow Django to serve statics even in production if needed
-SF_PROD_SERVE_STATIC = getenv_bool("SF_PROD_SERVE_STATIC", False)
-if SF_PROD_SERVE_STATIC:
-    import mimetypes
-
-    mimetypes.add_type("application/javascript", ".js", True)
-    mimetypes.add_type("text/css", ".css", True)
-
-    WHITENOISE_STATIC_PREFIX = STATIC_URL
-
 STATICFILES_DIRS = (os.path.join(BASE_DIR, "sites_conformes/static"),)
 
 # Default primary key field type
@@ -397,6 +406,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 # https://docs.wagtail.org/en/stable/reference/settings.html
 
 WAGTAIL_SITE_NAME = os.getenv("SITE_NAME", "Sites Conformes")
+
+# One switch for page slugs, snippet slugs, and tag slugs. True keeps accents.
+WAGTAIL_ALLOW_UNICODE_SLUGS = getenv_bool("WAGTAIL_ALLOW_UNICODE_SLUGS", True)
+TAGGIT_STRIP_UNICODE_WHEN_SLUGIFYING = not WAGTAIL_ALLOW_UNICODE_SLUGS
 
 # Base URL to use when referring to full URLs within the Wagtail admin backend -
 # e.g. in notification emails. Don't include '/admin' or a trailing slash
@@ -596,6 +609,11 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 # Sentry config
 if sentry_dsn := os.getenv("SENTRY_DSN"):
     import sentry_sdk  # noqa: E402
+    from sentry_sdk.integrations.logging import ignore_logger  # noqa: E402
+
+    # Invalid query parameters are rejected with a 400: client errors, not something to be alerted about.
+    # Other SuspiciousOperation errors (e.g. ProConnect/OIDC state or token failures) are still reported.
+    ignore_logger("django.security.InvalidQueryParameter")
 
     # Share of requests traced for performance monitoring; tracing is
     # disabled while unset.
