@@ -22,7 +22,7 @@ from publications.taxonomy import (
 )
 from sites_conformes.blog.models import BlogEntryPage, BlogIndexPage, Person
 from sites_conformes.core.models import Tag
-from sites_conformes.core.services.url_params import get_param_year
+from sites_conformes.core.services.url_params import get_param_int, get_param_year
 
 
 class Collection(AbstractTaxonomy):
@@ -372,9 +372,9 @@ class PublicationIndexPage(BlogIndexPage):
             }
             extra_title = _("Posts written by") + f" {source.name}"
 
-        author_id = request.GET.get("author")
-        if author_id:
-            author = get_object_or_404(Person, id=author_id)
+        author = get_param_int(request, "author")
+        if author:
+            author = get_object_or_404(Person, id=author)
             extra_breadcrumbs = {
                 "links": [
                     {"url": self.get_url(), "title": self.title},
@@ -451,10 +451,11 @@ class PublicationIndexPage(BlogIndexPage):
             theme = get_object_or_404(Theme, slug=theme, locale=self.locale)
             posts = posts.filter(themes=theme)
 
-        limit = int(request.GET.get("limit", self.feed_posts_limit))
-        posts = posts[:limit]
+        limit = get_param_int(
+            request, "limit", default=self.feed_posts_limit, min_value=1, max_value=self.feed_posts_limit
+        )
 
-        for post in posts:
+        for post in posts[:limit]:
             feed.add_item(
                 post.title,
                 post.full_url,
