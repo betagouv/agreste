@@ -226,3 +226,4 @@ class NomenclatureEditorStylesheetTest(WagtailPageTestCase):
         self.assertContains(response, "nomenclature_modalities.js")
         self.assertContains(response, 'id="nomenclature-modalities-i18n"')
         self.assertContains(response, "missingParent")
+        self.assertContains(response, "warningLabel")

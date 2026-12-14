@@ -87,6 +87,7 @@ def nomenclature_editor_js():
             "Code “%(code)s” is out of order. " "It should come before “%(earlier_code)s” (line %(earlier)s)."
         ),
         "missingParent": gettext("Code “%(code)s” has no parent “%(parent)s” above it."),
+        "warningLabel": gettext("Warning"),
     }
     return json_script(messages, "nomenclature-modalities-i18n") + format_html(
         '<script src="{}"></script>', static("publications/js/nomenclature_modalities.js")

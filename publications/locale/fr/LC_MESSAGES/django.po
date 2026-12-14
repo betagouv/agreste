@@ -75,6 +75,9 @@ msgstr "Le code « %(code)s » est déjà utilisé à la ligne %(earlier)s."
 msgid "Code “%(code)s” has no parent “%(parent)s” above it."
 msgstr "Le code « %(code)s » n'a pas de parent « %(parent)s » au-dessus."
 
+msgid "Warning"
+msgstr "Avertissement"
+
 #, python-format
 msgid ""
 "Code “%(code)s” is out of order. It should come before "

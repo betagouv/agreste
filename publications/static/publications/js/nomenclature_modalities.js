@@ -1,9 +1,9 @@
 (function () {
   "use strict";
 
-  var MESSAGE_CLASS = "nomenclature-modality-message";
-  var ERROR_CLASS = "nomenclature-modality-message--error";
-  var WARNING_CLASS = "nomenclature-modality-message--warning";
+  var WARNING_CLASS = "nomenclature-modality-warning";
+  var WARNING_MESSAGE_CLASS = "nomenclature-modality-warning__message";
+  var WARNING_ICON_CLASS = "nomenclature-modality-warning__icon";
 
   function i18n() {
     if (window.NOMENCLATURE_MODALITIES_I18N) {
@@ -91,41 +91,145 @@
     return cell.querySelector("input:not([type='hidden'])");
   }
 
-  function setMessage(input, text, kind) {
-    var cell = input.closest("td");
-    if (!cell) {
+  function fieldRoot(input) {
+    return input.closest("[data-field]");
+  }
+
+  function warningMessageId(input) {
+    return (input.id || input.name || "field") + "-nomenclature-warning";
+  }
+
+  function clearDescribedBy(input, messageId) {
+    var current = input.getAttribute("aria-describedby");
+    if (!current) {
       return;
     }
-    var existing = cell.querySelector("." + MESSAGE_CLASS);
-    if (!text) {
-      if (existing) {
-        existing.remove();
+    var next = current
+      .split(/\s+/)
+      .filter(function (id) {
+        return id && id !== messageId;
+      })
+      .join(" ");
+    if (next) {
+      input.setAttribute("aria-describedby", next);
+    } else {
+      input.removeAttribute("aria-describedby");
+    }
+  }
+
+  function setDescribedBy(input, messageId) {
+    var current = input.getAttribute("aria-describedby");
+    var ids = current ? current.split(/\s+/).filter(Boolean) : [];
+    if (ids.indexOf(messageId) === -1) {
+      ids.push(messageId);
+    }
+    input.setAttribute("aria-describedby", ids.join(" "));
+  }
+
+  /** Mirror Wagtail telepath FieldBlock.setError for the cell widget. */
+  function setFieldError(input, text) {
+    var field = fieldRoot(input);
+    if (!field) {
+      return;
+    }
+    var errors = field.querySelector("[data-field-errors]");
+    if (!errors) {
+      return;
+    }
+    errors.querySelectorAll(".error-message").forEach(function (el) {
+      el.remove();
+    });
+    var icon = errors.querySelector(".icon");
+    if (text) {
+      field.classList.add("w-field--error");
+      input.setAttribute("aria-invalid", "true");
+      if (icon) {
+        icon.removeAttribute("hidden");
       }
+      var message = document.createElement("p");
+      message.className = "error-message";
+      message.textContent = text;
+      errors.appendChild(message);
+    } else {
+      field.classList.remove("w-field--error");
+      input.removeAttribute("aria-invalid");
+      if (icon) {
+        icon.setAttribute("hidden", "true");
+      }
+    }
+  }
+
+  function ensureWarningSlot(field) {
+    var existing = field.querySelector("." + WARNING_CLASS);
+    if (existing) {
+      return existing;
+    }
+    var slot = document.createElement("div");
+    slot.className = WARNING_CLASS;
+    slot.hidden = true;
+
+    var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "icon icon-info-circle " + WARNING_ICON_CLASS);
+    icon.setAttribute("aria-hidden", "true");
+    var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#icon-info-circle");
+    icon.appendChild(use);
+    slot.appendChild(icon);
+
+    var sr = document.createElement("span");
+    sr.className = "w-sr-only";
+    sr.textContent = i18n().warningLabel || "Warning";
+    slot.appendChild(sr);
+
+    var message = document.createElement("p");
+    message.className = WARNING_MESSAGE_CLASS;
+    slot.appendChild(message);
+
+    var errors = field.querySelector("[data-field-errors]");
+    if (errors && errors.nextSibling) {
+      field.insertBefore(slot, errors.nextSibling);
+    } else if (errors) {
+      errors.after(slot);
+    } else {
+      field.insertBefore(slot, field.firstChild);
+    }
+    return slot;
+  }
+
+  function setFieldWarning(input, text) {
+    var field = fieldRoot(input);
+    if (!field) {
       return;
     }
-    if (!existing) {
-      existing = document.createElement("div");
-      existing.className = MESSAGE_CLASS;
-      existing.setAttribute("role", "status");
-      cell.appendChild(existing);
-    }
-    existing.textContent = text;
-    existing.classList.toggle(ERROR_CLASS, kind === "error");
-    existing.classList.toggle(WARNING_CLASS, kind === "warning");
-  }
+    var slot = ensureWarningSlot(field);
+    var message = slot.querySelector("." + WARNING_MESSAGE_CLASS);
+    var messageId = warningMessageId(input);
+    message.id = messageId;
 
-  function clearRowMessages(row) {
-    var codeInput = cellInput(row, 1);
-    var nameInput = cellInput(row, 2);
-    if (codeInput) {
-      setMessage(codeInput, "", "error");
-    }
-    if (nameInput) {
-      setMessage(nameInput, "", "error");
+    if (text && !field.classList.contains("w-field--error")) {
+      message.textContent = text;
+      slot.hidden = false;
+      setDescribedBy(input, messageId);
+    } else {
+      message.textContent = "";
+      slot.hidden = true;
+      clearDescribedBy(input, messageId);
     }
   }
 
-  function validateTable(table) {
+  function clearFieldMessages(input, options) {
+    if (options.applyErrors) {
+      setFieldError(input, "");
+    }
+    if (options.applyWarnings) {
+      setFieldWarning(input, "");
+    }
+  }
+
+  function validateTable(table, options) {
+    options = options || {};
+    var applyErrors = options.applyErrors !== false;
+    var applyWarnings = options.applyWarnings !== false;
     var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr"));
     var msgs = i18n();
     var entries = [];
@@ -140,7 +244,6 @@
       var name = (nameInput.value || "").trim();
       entries.push({
         row: row,
-        index: index,
         line: index + 1,
         codeInput: codeInput,
         nameInput: nameInput,
@@ -154,81 +257,81 @@
     var previous = null;
 
     entries.forEach(function (entry) {
-      clearRowMessages(entry.row);
+      clearFieldMessages(entry.codeInput, { applyErrors: applyErrors, applyWarnings: applyWarnings });
+      clearFieldMessages(entry.nameInput, { applyErrors: applyErrors, applyWarnings: applyWarnings });
 
       if (!entry.code && !entry.name) {
         return;
       }
 
+      var codeError = null;
+      var nameError = null;
+      var codeWarning = null;
+
       if (!entry.name) {
-        setMessage(entry.nameInput, msgs.required || "This field is required.", "error");
+        nameError = msgs.required || "This field is required.";
       }
 
       if (!entry.code) {
-        setMessage(entry.codeInput, msgs.required || "This field is required.", "error");
-        return;
-      }
-
-      if (entry.parsed === null) {
-        setMessage(entry.codeInput, format(msgs.malformed, { code: entry.code }), "error");
-        return;
-      }
-
-      var key = codeKey(entry.parsed);
-      if (Object.prototype.hasOwnProperty.call(seen, key)) {
-        setMessage(
-          entry.codeInput,
-          format(msgs.duplicate, {
-            code: entry.code,
-            earlier: seen[key],
-          }),
-          "error"
-        );
-        return;
-      }
-
-      if (previous !== null && compareCodes(entry.parsed, previous.parsed) <= 0) {
-        setMessage(
-          entry.codeInput,
-          format(msgs.outOfOrder, {
+        codeError = msgs.required || "This field is required.";
+      } else if (entry.parsed === null) {
+        codeError = format(msgs.malformed, { code: entry.code });
+      } else {
+        var key = codeKey(entry.parsed);
+        if (Object.prototype.hasOwnProperty.call(seen, key)) {
+          codeError = format(msgs.duplicate, { code: entry.code, earlier: seen[key] });
+        } else if (previous !== null && compareCodes(entry.parsed, previous.parsed) <= 0) {
+          codeError = format(msgs.outOfOrder, {
             code: entry.code,
             earlier: previous.line,
             earlier_code: previous.code,
-          }),
-          "error"
-        );
-        return;
-      }
-
-      if (entry.parsed.length > 1) {
-        var parent = entry.parsed.slice(0, -1);
-        var parentKey = codeKey(parent);
-        if (!Object.prototype.hasOwnProperty.call(seen, parentKey)) {
-          setMessage(
-            entry.codeInput,
-            format(msgs.missingParent, {
-              code: entry.code,
-              parent: formatCode(parent),
-            }),
-            "warning"
-          );
+          });
+        } else {
+          if (entry.parsed.length > 1) {
+            var parent = entry.parsed.slice(0, -1);
+            var parentKey = codeKey(parent);
+            if (!Object.prototype.hasOwnProperty.call(seen, parentKey)) {
+              codeWarning = format(msgs.missingParent, {
+                code: entry.code,
+                parent: formatCode(parent),
+              });
+            }
+          }
+          seen[key] = entry.line;
+          previous = { parsed: entry.parsed, line: entry.line, code: entry.code };
         }
       }
 
-      seen[key] = entry.line;
-      previous = { parsed: entry.parsed, line: entry.line, code: entry.code };
+      if (applyErrors) {
+        if (nameError) {
+          setFieldError(entry.nameInput, nameError);
+        }
+        if (codeError) {
+          setFieldError(entry.codeInput, codeError);
+        }
+      }
+
+      if (applyWarnings && codeWarning && !codeError) {
+        // If the server already painted an error on this cell, keep it and skip the warning.
+        var codeField = fieldRoot(entry.codeInput);
+        if (!codeField || !codeField.classList.contains("w-field--error")) {
+          setFieldWarning(entry.codeInput, codeWarning);
+        }
+      }
     });
   }
 
-  function validateAll() {
-    document.querySelectorAll(".nomenclature-modalities").forEach(validateTable);
+  function validateAll(options) {
+    document.querySelectorAll(".nomenclature-modalities").forEach(function (table) {
+      validateTable(table, options);
+    });
   }
 
   function shouldValidateAddedNode(node) {
     if (!(node instanceof Element)) {
       return false;
     }
-    if (node.classList.contains(MESSAGE_CLASS)) {
+    if (node.classList.contains(WARNING_CLASS) || node.classList.contains("error-message")) {
       return false;
     }
     return Boolean(
@@ -239,7 +342,8 @@
 
   function start() {
     lockHeadings(document.body);
-    validateAll();
+    // Leave Wagtail save-time errors alone; only paint soft warnings on first load.
+    validateAll({ applyErrors: false, applyWarnings: true });
 
     document.body.addEventListener("input", function (event) {
       var target = event.target;
@@ -248,7 +352,7 @@
       }
       var table = target.closest(".nomenclature-modalities");
       if (table) {
-        validateTable(table);
+        validateTable(table, { applyErrors: true, applyWarnings: true });
       }
     });
 
@@ -263,7 +367,7 @@
         });
       });
       if (needsValidate) {
-        validateAll();
+        validateAll({ applyErrors: true, applyWarnings: true });
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
