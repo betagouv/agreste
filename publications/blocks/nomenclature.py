@@ -91,12 +91,6 @@ class NomenclatureModalitiesBlock(TypedTableBlock):
                     % {"line": line, "code": code, "earlier": seen[parsed]}
                 )
                 continue
-            if len(parsed) > 1 and parsed[:-1] not in seen:
-                errors.setdefault(index, {})[0] = ValidationError(
-                    gettext("Line %(line)s: code “%(code)s” has no parent “%(parent)s” above it.")
-                    % {"line": line, "code": code, "parent": _format_code(parsed[:-1])}
-                )
-                continue
             if previous is not None and parsed <= previous[0]:
                 errors.setdefault(index, {})[0] = ValidationError(
                     gettext(
@@ -222,7 +216,3 @@ def _parse_code(code):
             return None
         parsed.append(int(part, 10))
     return tuple(parsed)
-
-
-def _format_code(parsed):
-    return ".".join(str(part) for part in parsed)

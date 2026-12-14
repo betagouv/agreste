@@ -151,15 +151,15 @@ class NomenclatureModalitiesTest(SimpleTestCase):
             % {"line": 2, "code": "01", "earlier": 1},
         )
 
-    def test_missing_parent_points_at_that_row(self):
-        with self.assertRaises(TypedTableBlockValidationError) as caught:
-            self.block.clean(modalities(("1", "World"), ("1.1", "Europe"), ("1.1.1", "France"), ("1.2.1", "Japan")))
-
-        self.assertEqual(
-            code_message(caught.exception, 3),
-            _("Line %(line)s: code “%(code)s” has no parent “%(parent)s” above it.")
-            % {"line": 4, "code": "1.2.1", "parent": "1.2"},
+    def test_missing_parent_is_valid(self):
+        """Nomenclatures can be subsets of existing bigger nomenclatures.
+        in that case there can be missing parents.
+        Ex: COMEXBOIS,Groupe d'indicateurs: 020.04,020.05,030.04,030.05"""
+        cleaned = self.block.clean(
+            modalities(("1", "World"), ("1.1", "Europe"), ("1.1.1", "France"), ("1.2.1", "Japan"))
         )
+
+        self.assertEqual(row_codes(cleaned), ["1", "1.1", "1.1.1", "1.2.1"])
 
     def test_out_of_order_code_points_at_that_row(self):
         with self.assertRaises(TypedTableBlockValidationError) as caught:
