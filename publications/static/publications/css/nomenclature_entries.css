@@ -55,3 +55,18 @@
 .typed-table-block.nomenclature-modalities tbody tr > td:nth-child(2) input {
   min-width: 0;
 }
+
+.typed-table-block.nomenclature-modalities .nomenclature-modality-message {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.typed-table-block.nomenclature-modalities .nomenclature-modality-message--error {
+  color: var(--w-color-text-error);
+}
+
+/* Use warning-100 (not text-label): in dark mode text-label is light grey and low-contrast. */
+.typed-table-block.nomenclature-modalities .nomenclature-modality-message--warning {
+  color: var(--w-color-warning-100);
+}

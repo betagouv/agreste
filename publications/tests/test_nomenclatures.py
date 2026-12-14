@@ -229,3 +229,5 @@ class NomenclatureEditorStylesheetTest(WagtailPageTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "nomenclature_entries.css")
         self.assertContains(response, "nomenclature_modalities.js")
+        self.assertContains(response, 'id="nomenclature-modalities-i18n"')
+        self.assertContains(response, "missingParent")
