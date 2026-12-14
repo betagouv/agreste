@@ -58,6 +58,7 @@ du dépôt fournit un modèle complet et commenté.
 | `WAGTAILADMIN_BASE_URL` | URL de base insérée dans les e-mails (liens de réinitialisation, notifications). Si vide, reconstruite à partir de `HOST_PROTO` + `HOST_URL`. | *(reconstruit)* | 🟠 |
 | `CSRF_TRUSTED_ORIGINS` | Origines de confiance pour les formulaires, séparées par des virgules. Si vide, déduites de `ALLOWED_HOSTS`. | *(déduit)* | ⚪ |
 | `USE_X_FORWARDED_HOST` | À activer si un proxy place le vrai domaine dans l’en-tête `X-Forwarded-Host`. | `False` | ⚪ |
+| `USE_X_FORWARDED_PROTO` | À activer si un proxy (Nginx, CDN…) termine le HTTPS et transmet l’en-tête `X-Forwarded-Proto`. Sans cela, le site génère des adresses en `http`, par exemple le `redirect_uri` de ProConnect. Ne l’activez pas si le site est exposé sans proxy. Inutile sur Scalingo, où c’est déjà géré. | `False` | 🟠 |
 | `FORCE_SCRIPT_NAME` | Préfixe d’URL si le site est servi sous un sous-chemin (ex. `/mon-site`). | *(vide)* | ⚪ |
 
 ## Stockage des fichiers (statiques et médias)
@@ -68,7 +69,6 @@ du dépôt fournit un modèle complet et commenté.
 | `MEDIA_URL` | Préfixe d’URL des médias. | `medias/` (ou `db-storage/`) | ⚪ |
 | `STATIC_URL` | Préfixe d’URL des fichiers statiques. | `static/` | ⚪ |
 | `SF_USE_WHITENOISE` | Sert les fichiers statiques via WhiteNoise (pratique sans serveur web dédié). | `False` | 🟠 |
-| `SF_PROD_SERVE_STATIC` | Autorise Django à servir les statiques même en production. | `False` | ⚪ |
 | `SF_USE_DB_STORAGE` | Stocke les médias dans la base PostgreSQL (utile sur PaaS sans disque ; déconseillé au-delà d’1 Go). Voir {doc}`../donnees/stockage-medias`. | `False` | 🟠 |
 | `DATA_UPLOAD_MAX_MEMORY_SIZE` | Taille maximale des données de requête (formulaires, etc.), en octets. | `10485760` (10 Mo) | ⚪ |
 | `FILE_UPLOAD_MAX_MEMORY_SIZE` | Taille au-delà de laquelle un fichier téléversé est écrit sur disque plutôt que gardé en mémoire, en octets. | `2621440` (2,5 Mo) | ⚪ |
@@ -90,6 +90,37 @@ il a alors la priorité sur les autres modes de stockage.
 | `S3_LOCATION` | Sous-dossier dans le bucket (permet de partager un bucket entre plusieurs sites). | *(vide)* | ⚪ |
 | `S3_PROTOCOL` | Protocole de connexion au service S3. | `https` | ⚪ |
 | `S3_PUBLIC_HOST` | Hôte public distinct de l’hôte interne (cas d’un MinIO derrière un proxy). | *(vide)* | ⚪ |
+| `S3_PUBLIC_RENDITIONS` | Rend publics les rendus d’images (voir ci-dessous). | `False` | ⚪ |
+
+### Rendus d’images publics
+
+Par défaut, les fichiers du bucket sont privés et leurs URL sont signées :
+elles expirent au bout d’une heure. C’est sans effet pour les visiteurs, car
+chaque affichage de page génère de nouvelles URL, mais tout ce qui garde une
+URL d’image plus longtemps tombe ensuite sur une erreur 403 : les aperçus de
+partage sur les réseaux sociaux (`og:image`), qui récupèrent l’image plus tard,
+ou un cache placé devant le site.
+
+Avec `S3_PUBLIC_RENDITIONS=True`, les **rendus** d’images (les versions
+redimensionnées, utilisées dans les pages et les aperçus de partage) sont
+déposés en lecture publique (ACL `public-read`) et servis sans signature :
+leurs URL n’expirent plus. Les images originales et les documents restent
+privés et signés. Cette option ne nécessite pas de *bucket policy* : elle
+fonctionne aussi chez les fournisseurs qui ne les gèrent pas, à condition
+qu’ils acceptent les ACL par objet.
+
+:::{warning}
+Une fois l’option activée, toute personne qui connaît l’URL d’un rendu peut
+l’afficher, y compris pour une image utilisée uniquement sur une page à accès
+restreint.
+:::
+
+Les rendus déjà créés restent privés. Après avoir activé l’option, supprimez-les
+pour qu’ils soient recréés en public à la prochaine visite :
+
+```sh
+python manage.py wagtail_update_image_renditions --purge-only
+```
 
 ## Envoi d’e-mails
 
@@ -138,6 +169,7 @@ Tout ce bloc n’est lu que si `PROCONNECT_ACTIVATED` vaut `True`.
 | Variable | Rôle | Défaut | Niveau |
 | --- | --- | --- | --- |
 | `SITE_NAME` | Nom du site affiché dans l’administration Wagtail. | `Sites Conformes` | 🟠 |
+| `WAGTAIL_ALLOW_UNICODE_SLUGS` | Autorise les accents dans les slugs. `False` les retire à la génération. | `True` | ⚪ |
 | `WAGTAILADMIN_PATH` | Adresse de la page d’administration. | `cms-admin/` | ⚪ |
 | `SF_DISABLE_TUTORIALS` | Masque le panneau de tutoriels dans le back-office. | `False` | ⚪ |
 | `SF_SCHEME_DEPENDENT_SVGS` | Adapte les SVG au thème clair/sombre. | `False` | ⚪ |

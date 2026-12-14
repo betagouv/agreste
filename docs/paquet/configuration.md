@@ -96,6 +96,12 @@ Quand `True`, `sites_conformes.db_storage` doit être ajouté à
 Active WhiteNoise pour servir les fichiers statiques sans serveur de fichiers
 dédié. Désactivé par défaut.
 
+Les fichiers sont alors servis compressés (gzip et brotli) et, pour ceux dont le
+nom est hashé par `collectstatic`, avec un cache navigateur illimité. Le
+middleware `whitenoise.middleware.WhiteNoiseMiddleware` doit être placé juste
+après `django.middleware.security.SecurityMiddleware`, et l’application WSGI ne
+doit pas être enveloppée par un autre service de statiques (comme `dj_static.Cling`).
+
 ```python
 SF_USE_WHITENOISE = getenv_bool("SF_USE_WHITENOISE", False)
 ```
@@ -117,6 +123,21 @@ Valeur par défaut :
 
 ```python
 SF_CONTENTPAGE_MODEL = "sites_conformes_core.ContentPage"
+```
+
+## SF_BLOGENTRYPAGE_MODEL
+
+Modèle Django utilisé pour les articles de blog, au format `app_label.ModelName`.
+Il doit hériter de `AbstractBlogEntryPage` et déclarer lui-même ses champs `tags`
+et `blog_categories` ainsi que leurs modèles intermédiaires.
+
+Voir {doc}`modele-de-page-personnalise`. Comme `SF_CONTENTPAGE_MODEL`, ce réglage
+doit être défini avant la première migration du projet.
+
+Valeur par défaut :
+
+```python
+SF_BLOGENTRYPAGE_MODEL = "sites_conformes_blog.BlogEntryPage"
 ```
 
 ## SF_DISABLE_LOCAL_LOGIN
