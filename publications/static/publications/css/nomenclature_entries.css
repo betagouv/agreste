@@ -55,3 +55,27 @@
 .typed-table-block.nomenclature-modalities tbody tr > td:nth-child(2) input {
   min-width: 0;
 }
+
+/* Soft missing-parent warning (errors reuse Wagtail .w-field__errors). */
+.typed-table-block.nomenclature-modalities .nomenclature-modality-warning {
+  color: var(--w-color-warning-100);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0.125rem 0 0;
+}
+
+.typed-table-block.nomenclature-modalities .nomenclature-modality-warning__icon {
+  color: inherit;
+  display: inline-block;
+  height: 1em;
+  margin-inline-end: 0.625rem;
+  position: relative;
+  top: 0.125em;
+  width: 1em;
+}
+
+.typed-table-block.nomenclature-modalities .nomenclature-modality-warning__message {
+  display: inline;
+  margin: 0;
+}
