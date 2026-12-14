@@ -81,13 +81,12 @@ def nomenclature_editor_css():
 def nomenclature_editor_js():
     messages = {
         "required": gettext("This field is required."),
-        "malformed": gettext("Line %(line)s: code “%(code)s” must be dot-separated numbers."),
-        "duplicate": gettext("Line %(line)s: code “%(code)s” is already used on line %(earlier)s."),
+        "malformed": gettext("Code “%(code)s” must be dot-separated numbers."),
+        "duplicate": gettext("Code “%(code)s” is already used on line %(earlier)s."),
         "outOfOrder": gettext(
-            "Line %(line)s: code “%(code)s” is out of order. "
-            "It should come before “%(earlier_code)s” (line %(earlier)s)."
+            "Code “%(code)s” is out of order. " "It should come before “%(earlier_code)s” (line %(earlier)s)."
         ),
-        "missingParent": gettext("Line %(line)s: code “%(code)s” has no parent “%(parent)s” above it."),
+        "missingParent": gettext("Code “%(code)s” has no parent “%(parent)s” above it."),
     }
     return json_script(messages, "nomenclature-modalities-i18n") + format_html(
         '<script src="{}"></script>', static("publications/js/nomenclature_modalities.js")

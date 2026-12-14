@@ -170,11 +170,7 @@
       }
 
       if (entry.parsed === null) {
-        setMessage(
-          entry.codeInput,
-          format(msgs.malformed, { line: entry.line, code: entry.code }),
-          "error"
-        );
+        setMessage(entry.codeInput, format(msgs.malformed, { code: entry.code }), "error");
         return;
       }
 
@@ -183,7 +179,6 @@
         setMessage(
           entry.codeInput,
           format(msgs.duplicate, {
-            line: entry.line,
             code: entry.code,
             earlier: seen[key],
           }),
@@ -196,7 +191,6 @@
         setMessage(
           entry.codeInput,
           format(msgs.outOfOrder, {
-            line: entry.line,
             code: entry.code,
             earlier: previous.line,
             earlier_code: previous.code,
@@ -213,7 +207,6 @@
           setMessage(
             entry.codeInput,
             format(msgs.missingParent, {
-              line: entry.line,
               code: entry.code,
               parent: formatCode(parent),
             }),

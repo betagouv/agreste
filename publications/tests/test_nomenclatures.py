@@ -119,7 +119,7 @@ class NomenclatureModalitiesTest(SimpleTestCase):
 
         self.assertEqual(
             code_message(caught.exception, 3),
-            _("Line %(line)s: code “%(code)s” must be dot-separated numbers.") % {"line": 4, "code": "1.a"},
+            _("Code “%(code)s” must be dot-separated numbers.") % {"code": "1.a"},
         )
 
     def test_duplicate_code_points_at_the_later_row(self):
@@ -137,8 +137,7 @@ class NomenclatureModalitiesTest(SimpleTestCase):
 
         self.assertEqual(
             code_message(caught.exception, 5),
-            _("Line %(line)s: code “%(code)s” is already used on line %(earlier)s.")
-            % {"line": 6, "code": "1.1", "earlier": 2},
+            _("Code “%(code)s” is already used on line %(earlier)s.") % {"code": "1.1", "earlier": 2},
         )
 
     def test_leading_zeros_are_the_same_code(self):
@@ -147,8 +146,7 @@ class NomenclatureModalitiesTest(SimpleTestCase):
 
         self.assertEqual(
             code_message(caught.exception, 1),
-            _("Line %(line)s: code “%(code)s” is already used on line %(earlier)s.")
-            % {"line": 2, "code": "01", "earlier": 1},
+            _("Code “%(code)s” is already used on line %(earlier)s.") % {"code": "01", "earlier": 1},
         )
 
     def test_missing_parent_is_valid(self):
@@ -169,11 +167,8 @@ class NomenclatureModalitiesTest(SimpleTestCase):
 
         self.assertEqual(
             code_message(caught.exception, 4),
-            _(
-                "Line %(line)s: code “%(code)s” is out of order. "
-                "It should come before “%(earlier_code)s” (line %(earlier)s)."
-            )
-            % {"line": 5, "code": "1.1", "earlier": 4, "earlier_code": "2"},
+            _("Code “%(code)s” is out of order. " "It should come before “%(earlier_code)s” (line %(earlier)s).")
+            % {"code": "1.1", "earlier": 4, "earlier_code": "2"},
         )
 
 
@@ -208,8 +203,8 @@ class NomenclatureStreamTest(SimpleTestCase):
         self.assertEqual(
             name_error.block_errors["name"].messages,
             [
-                _("Line %(line)s: nomenclature name “%(name)s” is already used on line %(earlier)s.")
-                % {"line": 2, "name": "Geography", "earlier": 1}
+                _("Nomenclature name “%(name)s” is already used on line %(earlier)s.")
+                % {"name": "Geography", "earlier": 1}
             ],
         )
 

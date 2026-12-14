@@ -81,23 +81,22 @@ class NomenclatureModalitiesBlock(TypedTableBlock):
                 errors.setdefault(index, {})[1] = ValidationError(gettext("This field is required."))
             if parsed is None:
                 errors.setdefault(index, {})[0] = ValidationError(
-                    gettext("Line %(line)s: code “%(code)s” must be dot-separated numbers.")
-                    % {"line": line, "code": code}
+                    gettext("Code “%(code)s” must be dot-separated numbers.") % {"code": code}
                 )
                 continue
             if parsed in seen:
                 errors.setdefault(index, {})[0] = ValidationError(
-                    gettext("Line %(line)s: code “%(code)s” is already used on line %(earlier)s.")
-                    % {"line": line, "code": code, "earlier": seen[parsed]}
+                    gettext("Code “%(code)s” is already used on line %(earlier)s.")
+                    % {"code": code, "earlier": seen[parsed]}
                 )
                 continue
             if previous is not None and parsed <= previous[0]:
                 errors.setdefault(index, {})[0] = ValidationError(
                     gettext(
-                        "Line %(line)s: code “%(code)s” is out of order. "
+                        "Code “%(code)s” is out of order. "
                         "It should come before “%(earlier_code)s” (line %(earlier)s)."
                     )
-                    % {"line": line, "code": code, "earlier": previous[1], "earlier_code": previous[2]}
+                    % {"code": code, "earlier": previous[1], "earlier_code": previous[2]}
                 )
                 continue
             seen[parsed] = line
@@ -175,8 +174,8 @@ class NomenclatureStreamBlock(blocks.StreamBlock):
                 errors[index] = StructBlockValidationError(
                     block_errors={
                         "name": ValidationError(
-                            gettext("Line %(line)s: nomenclature name “%(name)s” is already used on line %(earlier)s.")
-                            % {"line": index + 1, "name": name, "earlier": earlier}
+                            gettext("Nomenclature name “%(name)s” is already used on line %(earlier)s.")
+                            % {"name": name, "earlier": earlier}
                         )
                     }
                 )
