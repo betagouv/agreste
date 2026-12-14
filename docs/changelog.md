@@ -29,6 +29,22 @@ anciens menus en a besoin. Il sera retiré dans une version ultérieure :
 anciens menus ne seraient pas convertis.
 :::
 
+## Prochaine version - Fichiers statiques servis par WhiteNoise
+
+Quand `SF_USE_WHITENOISE=1`, les fichiers statiques étaient en réalité servis
+par `dj-static`, qui enveloppait l’application dans `config/wsgi.py` et
+interceptait les requêtes avant WhiteNoise. C’est désormais WhiteNoise qui les
+sert, compressés en gzip et brotli, avec un cache navigateur illimité pour les
+fichiers hashés par `collectstatic`.
+
+- La variable `SF_PROD_SERVE_STATIC` est supprimée : elle n’avait pas d’utilité
+  avec WhiteNoise et empêchait de servir les statiques depuis un sous-répertoire
+  (`FORCE_SCRIPT_NAME`). Vous pouvez la retirer de vos variables
+  d’environnement.
+- Si votre projet a son propre `settings.py`, placez
+  `whitenoise.middleware.WhiteNoiseMiddleware` juste après
+  `django.middleware.security.SecurityMiddleware` (voir {doc}`paquet/configuration`).
+
 ## v4.0.0 - Packagification
 
 Cette version transforme `sites-conformes` en package Python distribué sur
@@ -53,21 +69,25 @@ des heures de pointe.
 
 ### Pendant la mise à jour
 
-La commande `python manage.py migrate_from_sites_faciles` doit s’exécuter
+La commande `python manage.py migrate_to_packaged_version` doit s’exécuter
 **avant** `python manage.py migrate`. Cet ordre garantit que les tables sont
 renommées avec leur nouveau préfixe avant que Django n’essaie d’appliquer ses
 migrations sur le nouveau schéma.
 
+Jusqu'à la version 4.4.0, cette commande s’appelait `migrate_from_sites_faciles`.
+L’ancien nom fonctionne toujours, mais il est déprécié et affiche un
+avertissement : il sera retiré dans une version ultérieure.
+
 **Déploiement Scalingo :** le `Procfile` de cette version appelle déjà
 `just scalingo-postdeploy`, et cette recette enchaîne automatiquement
-`migrate_from_sites_faciles` puis `migrate`. Rien à faire.
+`migrate_to_packaged_version` puis `migrate`. Rien à faire.
 
 **Autres environnements :** si vous déployez avec un autre outil (Docker,
 Heroku, Clever Cloud, déploiement manuel), assurez-vous d’exécuter avant la
 commande `migrate` existante :
 
 ```sh
-python manage.py migrate_from_sites_faciles
+python manage.py migrate_to_packaged_version
 python manage.py migrate
 ```
 

@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
@@ -50,6 +51,24 @@ class OIDCLogoutViewTestCase(TestCase):
         self.assertIn(state, self.client.session["oidc_states"])
         self.assertIn("_auth_user_id", self.client.session)
 
+    @override_settings(SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+    def test_post_logout_redirect_uri_uses_forwarded_proto(self):
+        self.login_with_id_token()
+
+        response = self.client.post(self.url, HTTP_X_FORWARDED_PROTO="https")
+
+        query = parse_qs(urlparse(response["Location"]).query)
+        self.assertTrue(query["post_logout_redirect_uri"][0].startswith("https://"))
+
+    @override_settings(SECURE_PROXY_SSL_HEADER=None)
+    def test_post_logout_redirect_uri_ignores_forwarded_proto_by_default(self):
+        self.login_with_id_token()
+
+        response = self.client.post(self.url, HTTP_X_FORWARDED_PROTO="https")
+
+        query = parse_qs(urlparse(response["Location"]).query)
+        self.assertTrue(query["post_logout_redirect_uri"][0].startswith("http://"))
+
     @override_settings(OIDC_OP_LOGOUT_ENDPOINT=None)
     def test_user_is_logged_out_locally_without_provider_endpoint(self):
         self.login_with_id_token()
@@ -87,4 +106,22 @@ class OIDCLogoutCallbackViewTestCase(TestCase):
         response = self.client.get(self.url, {"state": "known-state"})
 
         self.assertRedirects(response, settings.LOGOUT_REDIRECT_URL, fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class OIDCAuthenticationCallbackViewTestCase(TestCase):
+    @patch("mozilla_django_oidc.auth.requests.post")
+    def test_rejected_code_redirects_to_failure_url(self, mock_post):
+        mock_post.return_value.status_code = 400
+        mock_post.return_value.text = '{"error": "invalid_grant"}'
+        session = self.client.session
+        session["oidc_states"] = {"the-state": {"nonce": "the-nonce", "code_verifier": None}}
+        session.save()
+
+        with self.assertLogs("sites_conformes.proconnect.backends", level="WARNING"):
+            response = self.client.get(
+                reverse("oidc_authentication_callback"), {"code": "forgedcode123", "state": "the-state"}
+            )
+
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", self.client.session)
