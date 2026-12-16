@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from dsfr.forms import DsfrBaseForm
 
 from faceted_search.search import RANK_BY_DATE, RANK_BY_RELEVANCE
-from publications.models import Collection, Theme
+from publications.models import Collection, PublicationPageType, Theme
 from sites_conformes.blog.models import Category, Organization, Person
 from sites_conformes.core.models import Tag
 
@@ -76,6 +76,11 @@ class FacetedSearchForm(DsfrBaseForm):
     category = _facet_field(Category.objects.all())
     collection = _facet_field(Collection.objects.all())
     theme = _facet_field(Theme.objects.all())
+    page_type = forms.MultipleChoiceField(
+        choices=PublicationPageType.choices,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
     tag = _facet_field(Tag.objects.all())
     source = _facet_field(Organization.objects.all())
     author = _facet_field(Person.objects.all(), to_field_name=None)
