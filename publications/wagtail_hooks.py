@@ -1,6 +1,6 @@
 from django.templatetags.static import static
-from django.utils.html import format_html
-from django.utils.translation import gettext_lazy as _
+from django.utils.html import format_html, json_script
+from django.utils.translation import gettext, gettext_lazy as _
 from wagtail import hooks
 from wagtail.admin.ui.tables import Column
 from wagtail.admin.viewsets.pages import PageViewSet
@@ -79,4 +79,16 @@ def nomenclature_editor_css():
 
 @hooks.register("insert_global_admin_js")
 def nomenclature_editor_js():
-    return format_html('<script src="{}"></script>', static("publications/js/nomenclature_modalities.js"))
+    messages = {
+        "required": gettext("This field is required."),
+        "malformed": gettext("Code “%(code)s” must be dot-separated numbers."),
+        "duplicate": gettext("Code “%(code)s” is already used on line %(earlier)s."),
+        "outOfOrder": gettext(
+            "Code “%(code)s” is out of order. " "It should come before “%(earlier_code)s” (line %(earlier)s)."
+        ),
+        "missingParent": gettext("Code “%(code)s” has no parent “%(parent)s” above it."),
+        "warningLabel": gettext("Warning"),
+    }
+    return json_script(messages, "nomenclature-modalities-i18n") + format_html(
+        '<script src="{}"></script>', static("publications/js/nomenclature_modalities.js")
+    )

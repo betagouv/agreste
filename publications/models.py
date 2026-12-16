@@ -138,6 +138,13 @@ class ModalityPublication(Orderable):
         return str(self.modality)
 
 
+class PublicationPageType(models.TextChoices):
+    PUBLICATION = "publication", _("Publication")
+    DATA = "data", _("Data")
+    SOURCE = "source", _("Source")
+    OTHER = "other", _("Other")
+
+
 class PublicationPage(BlogEntryPage):
     disaron_id = models.CharField(
         _("Disaron identifier (former Agreste)"),
@@ -150,6 +157,12 @@ class PublicationPage(BlogEntryPage):
         max_length=64,
         blank=True,
         default="",
+    )
+    page_type = models.CharField(
+        _("Type of page"),
+        max_length=255,
+        choices=PublicationPageType.choices,
+        default=PublicationPageType.OTHER,
     )
     collections = ParentalManyToManyField(
         "Collection",
@@ -203,7 +216,9 @@ class PublicationPage(BlogEntryPage):
     exclude_fields_in_copy = BlogEntryPage.exclude_fields_in_copy + ["disaron_id"]
     copy_form_class = PublicationPageCopyForm
 
-    content_panels = BlogEntryPage.content_panels + [
+    content_panels = [
+        FieldPanel("page_type"),
+        *BlogEntryPage.content_panels,
         FieldPanel("disaron_id"),
         FieldPanel("issue_number"),
     ]
@@ -247,6 +262,7 @@ class PublicationPage(BlogEntryPage):
         APIField("modalities"),
         APIField("disaron_id"),
         APIField("issue_number"),
+        APIField("page_type"),
     ]
 
     def clean(self):

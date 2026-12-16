@@ -82,6 +82,7 @@ class PublicationPageDisplayTest(WagtailPageTestCase):
 
     def test_display_metadata(self):
         self.post.issue_number = "12"
+        self.post.page_type = "data"
         self.post.save_revision().publish()
 
         response = self.client.get(self.post.url)
@@ -110,12 +111,13 @@ class PublicationPageDisplayTest(WagtailPageTestCase):
         self.assertLess(html.find("Publié le"), html.find(self.theme.name))
 
         labeled_values = {
+            "Type de page": "Données",
             "Source": self.statistical_source.name,
             "Années de référence": self.reference_year.name,
             "Niveaux géographiques": self.geographic_level.name,
             "Modalités": self.modality.name,
         }
-        self.assertLess(html.find(self.theme.name), html.find("Source"))
+        self.assertLess(html.find(self.theme.name), html.find("Type de page"))
         metadata = soup.find("dl", class_="publication-page__metadata")
         for label, value in labeled_values.items():
             term = metadata.find("dt", string=label)
@@ -128,6 +130,7 @@ class PublicationPageDisplayTest(WagtailPageTestCase):
         self.assertEqual(api.status_code, 200)
         self.assertEqual(api.json()["disaron_id"], self.post.disaron_id)
         self.assertEqual(api.json()["issue_number"], "12")
+        self.assertEqual(api.json()["page_type"], "data")
 
     def test_display_nomenclatures(self):
         self.post.nomenclatures = [
