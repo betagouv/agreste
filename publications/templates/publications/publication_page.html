@@ -75,42 +75,44 @@
           {% endfor %}
         </ul>
       {% endif %}
-      {% if statistical_sources or reference_years or geographic_levels or modalities %}
-        <dl class="publication-page__metadata">
-          {% if statistical_sources %}
-            <dt>{% translate "Source" %}</dt>
-            <dd>
-              {% for statistical_source in statistical_sources %}
-                {{ statistical_source.name }}{% if not forloop.last %}, {% endif %}
-              {% endfor %}
-            </dd>
-          {% endif %}
-          {% if reference_years %}
-            <dt>{% translate "Reference years" %}</dt>
-            <dd>
-              {% for reference_year in reference_years %}
-                {{ reference_year.name }}{% if not forloop.last %}, {% endif %}
-              {% endfor %}
-            </dd>
-          {% endif %}
-          {% if geographic_levels %}
-            <dt>{% translate "Geographic levels" %}</dt>
-            <dd>
-              {% for geographic_level in geographic_levels %}
-                {{ geographic_level.name }}{% if not forloop.last %}, {% endif %}
-              {% endfor %}
-            </dd>
-          {% endif %}
-          {% if modalities %}
-            <dt>{% translate "Modalities" %}</dt>
-            <dd>
-              {% for modality in modalities %}
-                {{ modality.name }}{% if not forloop.last %}, {% endif %}
-              {% endfor %}
-            </dd>
-          {% endif %}
-        </dl>
-      {% endif %}
+      <dl class="publication-page__metadata">
+        <dt>{% translate "Type of page" %}</dt>
+        <dd>
+          {{ page.get_page_type_display }}
+        </dd>
+        {% if statistical_sources %}
+          <dt>{% translate "Source" %}</dt>
+          <dd>
+            {% for statistical_source in statistical_sources %}
+              {{ statistical_source.name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          </dd>
+        {% endif %}
+        {% if reference_years %}
+          <dt>{% translate "Reference years" %}</dt>
+          <dd>
+            {% for reference_year in reference_years %}
+              {{ reference_year.name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          </dd>
+        {% endif %}
+        {% if geographic_levels %}
+          <dt>{% translate "Geographic levels" %}</dt>
+          <dd>
+            {% for geographic_level in geographic_levels %}
+              {{ geographic_level.name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          </dd>
+        {% endif %}
+        {% if modalities %}
+          <dt>{% translate "Modalities" %}</dt>
+          <dd>
+            {% for modality in modalities %}
+              {{ modality.name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          </dd>
+        {% endif %}
+      </dl>
     </div>
 
     {% include "sites_conformes_core/blocks/messages.html" %}
