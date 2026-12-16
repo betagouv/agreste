@@ -1069,6 +1069,16 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
         theme_tags = [tag.get_text(strip=True) for tag in result_li.select(".fr-tag")]
         self.assertIn(self.theme.name, theme_tags)
 
+    def test_search_results_show_page_type_as_badge(self):
+        result_li = self._result_item(self.post_with_page_type_data.title)
+        badges = [badge.get_text(strip=True) for badge in result_li.select(".fr-badge")]
+        self.assertEqual(badges, [gettext("Data")])
+
+    def test_search_results_omit_page_type_badge_for_other(self):
+        result_li = self._result_item(self.post_with_collection.title)
+        self.assertEqual(self.post_with_collection.page_type, PublicationPageType.OTHER)
+        self.assertEqual(result_li.select(".fr-badge"), [])
+
     def test_search_results_show_collection_in_detail_and_theme_as_tag(self):
         post = self.entry_page_factory(
             parent=self.index,
@@ -1158,6 +1168,7 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
         self.assertIsNotNone(result_li.select_one(".fr-card"))
         self.assertIsNone(result_li.select_one(".fr-card__detail"))
         self.assertEqual(result_li.select(".fr-tag"), [])
+        self.assertEqual(result_li.select(".fr-badge"), [])
         self.assertEqual(result_li.select_one(".fr-card__desc").get_text(strip=True), "A plain description")
         self.assertIsNone(result_li.select_one(".agr-result-metadata"))
 
