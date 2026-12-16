@@ -448,13 +448,18 @@ class FacetedSearchQueryTest(FacetedSearchTestBase):
         older = self._dated_post("Post from 2023", "post-from-2023", 2023)
         newer = self._dated_post("Post from 2025", "post-from-2025", 2025)
         mid = self._dated_post("Post from June 2024", "post-from-june-2024", 2024, 6, 15)
-        response = self.client.get(self.search_url(date_from="2024-01-01", date_to="2024-12-31"))
-        self.assertEqual(response.status_code, 200)
-        post_titles = get_post_titles_in_response(response)
-        self.assertIn(self.post_with_collection.title, post_titles)
-        self.assertIn(mid.title, post_titles)
-        self.assertNotIn(older.title, post_titles)
-        self.assertNotIn(newer.title, post_titles)
+        bounds = {"date_from": "2024-01-01", "date_to": "2024-12-31"}
+
+        def titles_for(query):
+            response = self.client.get(self.search_url(query=query, **bounds))
+            self.assertEqual(response.status_code, 200)
+            return get_post_titles_in_response(response)
+
+        # Query each title so pagination (10/page) cannot hide the match among "Post N" fixtures.
+        self.assertIn(self.post_with_collection.title, titles_for(self.post_with_collection.title))
+        self.assertIn(mid.title, titles_for(mid.title))
+        self.assertNotIn(older.title, titles_for(older.title))
+        self.assertNotIn(newer.title, titles_for(newer.title))
 
     def test_date_range_same_day_is_inclusive(self):
         response = self.client.get(self.search_url(date_from="2024-01-01", date_to="2024-01-01"))
@@ -1046,9 +1051,13 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
     """Test that search result items display metadata (date, themes, collections)."""
 
     def _result_item(self, title, **params):
+        # Search the exact title so pagination cannot hide it among other "Post …" hits.
+        params.setdefault("query", title)
         response = self.client.get(self.search_url(**params))
         soup = BeautifulSoup(response.content, "html.parser")
-        return soup.find("a", string=title).find_parent("li")
+        link = soup.find("a", string=title)
+        self.assertIsNotNone(link, f"No search result link for {title!r}")
+        return link.find_parent("li")
 
     def test_search_results_show_publication_date(self):
         result_li = self._result_item(self.post_with_collection.title)
