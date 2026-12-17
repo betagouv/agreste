@@ -1,16 +1,34 @@
+{% load i18n %}
+
 {% comment %}
   A DSFR accordion (see dsfr/accordion.html) that starts open.
 
   django-dsfr's dsfr_accordion tag hardcodes the closed state, and DSFR reads the
   initial state from the markup: aria-expanded on the button, plus the
   fr-collapse--expanded modifier so the panel is open without JS too.
+
+  Optional selected_count: when > 0, a DSFR mention (fr-text--xs) under the title
+  shows how many options are selected, visible even when the panel is closed.
 {% endcomment %}
 <section class="fr-accordion">
   <h3 class="fr-accordion__title">
     <button type="button"
             class="fr-accordion__btn"
             aria-expanded="true"
-            aria-controls="{{ id }}">{{ title }}</button>
+            aria-controls="{{ id }}">
+      <span class="agr-facet-accordion__head">
+        <span class="agr-facet-accordion__title">{{ title }}</span>
+        {% if selected_count %}
+          <span class="fr-text--xs agr-facet-accordion__selection">
+            {% blocktranslate count counter=selected_count trimmed %}
+              {{ counter }} option selected
+            {% plural %}
+              {{ counter }} options selected
+            {% endblocktranslate %}
+          </span>
+        {% endif %}
+      </span>
+    </button>
   </h3>
   <div class="fr-collapse fr-collapse--expanded" id="{{ id }}">{{ content }}</div>
 </section>

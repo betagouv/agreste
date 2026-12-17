@@ -21,7 +21,7 @@ from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from django.utils.formats import date_format
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from wagtail.models import Page, Site
 from wagtail.rich_text import RichText
 from wagtail.test.utils import WagtailPageTestCase
@@ -859,6 +859,38 @@ class FacetedSearchAccordionStateTest(FacetedSearchTestBase):
                 self.assertIn("fr-collapse--expanded", panel["class"])
 
 
+class FacetedSearchSelectionCountTest(FacetedSearchTestBase):
+    """Accordion heads show how many options are selected, even when closed."""
+
+    def _selection_text(self, count):
+        return ngettext("%(counter)s option selected", "%(counter)s options selected", count) % {"counter": count}
+
+    def test_no_selection_omits_count_from_accordion_heads(self):
+        response = self.client.get(self.search_url())
+        soup = BeautifulSoup(response.content, "html.parser")
+        self.assertEqual(soup.select(".fr-accordions-group .agr-facet-accordion__selection"), [])
+
+    def test_theme_selection_count_appears_under_theme_title_only(self):
+        response = self.client.get(self.search_url(theme=[self.theme.slug, self.other_theme.slug]))
+        soup = BeautifulSoup(response.content, "html.parser")
+        theme_btn = soup.select_one("#filter-theme").find_parent("section").select_one(".fr-accordion__btn")
+        self.assertEqual(
+            theme_btn.select_one(".agr-facet-accordion__selection").get_text(strip=True),
+            self._selection_text(2),
+        )
+        collection_btn = soup.select_one("#filter-collection").find_parent("section").select_one(".fr-accordion__btn")
+        self.assertIsNone(collection_btn.select_one(".agr-facet-accordion__selection"))
+
+    def test_date_selection_count_for_one_bound(self):
+        response = self.client.get(self.search_url(date_from="2024-01-15"))
+        soup = BeautifulSoup(response.content, "html.parser")
+        date_btn = soup.select_one("#filter-date").find_parent("section").select_one(".fr-accordion__btn")
+        self.assertEqual(
+            date_btn.select_one(".agr-facet-accordion__selection").get_text(strip=True),
+            self._selection_text(1),
+        )
+
+
 class FacetedSearchDateFacetTest(FacetedSearchTestBase):
     """Publication date range: two native date inputs in the sidebar."""
 
@@ -867,7 +899,7 @@ class FacetedSearchDateFacetTest(FacetedSearchTestBase):
         soup = BeautifulSoup(response.content, "html.parser")
         panel = soup.select_one("#filter-date")
         self.assertIsNotNone(panel)
-        title = panel.find_parent("section").select_one(".fr-accordion__btn")
+        title = panel.find_parent("section").select_one(".agr-facet-accordion__title")
         self.assertEqual(title.get_text(strip=True), gettext("Publication date"))
         date_from = panel.select_one("#id_date_from")
         date_to = panel.select_one("#id_date_to")

@@ -598,6 +598,7 @@ def get_facet_context(
     context["selected_tags"] = selection.tags
     context["selected_sources"] = selection.sources
     context["selected_authors"] = selection.authors
+    context["selected_date_count"] = (1 if selection.date_from else 0) + (1 if selection.date_to else 0)
 
     context["show_search_facets"] = _show_search_facets(context)
     return context
