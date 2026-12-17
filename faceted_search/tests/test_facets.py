@@ -890,6 +890,15 @@ class FacetedSearchSelectionCountTest(FacetedSearchTestBase):
             self._selection_text(1),
         )
 
+    def test_page_type_selection_count_appears_under_page_type_title(self):
+        response = self.client.get(self.search_url(page_type=[PublicationPageType.DATA, PublicationPageType.SOURCE]))
+        soup = BeautifulSoup(response.content, "html.parser")
+        page_type_btn = soup.select_one("#filter-page-type").find_parent("section").select_one(".fr-accordion__btn")
+        self.assertEqual(
+            page_type_btn.select_one(".agr-facet-accordion__selection").get_text(strip=True),
+            self._selection_text(2),
+        )
+
 
 class FacetedSearchDateFacetTest(FacetedSearchTestBase):
     """Publication date range: two native date inputs in the sidebar."""
