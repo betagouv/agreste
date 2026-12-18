@@ -414,16 +414,6 @@ def _facet_value_tree(
     return _build_facet_value_tree(taxonomies, taxonomy_model, locale)
 
 
-def _page_type_options(codes) -> list[PageTypeFacetValue]:
-    """Build flat page-type facet options, ordered like ``PublicationPageType``."""
-    present = set(codes)
-    return [
-        PageTypeFacetValue(slug=code, name=str(label))
-        for code, label in PublicationPageType.choices
-        if code in present
-    ]
-
-
 def _set_facet_selection_result_counts(selection: FacetSelection, facet_counts: dict[str, dict[Any, int]]) -> None:
     """Attach result counts to selected facet values (sidebar chips)."""
     _set_result_counts(selection.categories, facet_counts.get("category", {}))
@@ -582,7 +572,12 @@ def get_facet_context(
         )
 
     if enabled_facets.get("page_type"):
-        page_types = _page_type_options(publication_pages.values_list("page_type", flat=True))
+        present = set(publication_pages.values_list("page_type", flat=True))
+        page_types = [
+            PageTypeFacetValue(slug=code, name=str(label))
+            for code, label in PublicationPageType.choices
+            if code in present
+        ]
         if query:
             page_type_counts = facet_counts.get("page_type", {})
             _set_result_counts(page_types, page_type_counts)
