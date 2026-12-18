@@ -1,3 +1,17 @@
+/* Selection count under the facet title (visible when the panel is closed).
+   fr-text--xs is DSFR “mention”; zero its default margin so the head stays tight. */
+.agr-facet-accordion__head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.agr-facet-accordion__selection {
+    margin: 0;
+    font-weight: 400;
+}
+
 /* Accordion bodies are meant for prose, so DSFR gives them bullets, an indent,
    and vertical list spacing (`.fr-accordion .fr-collapse` sets --ul-type: disc,
    --xl-block, --li-bottom). The facet lists are rows of checkboxes, not prose,
