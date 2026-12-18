@@ -595,7 +595,7 @@ class FacetedSearchGetFacetSelectionTest(FacetedSearchTestBase):
         selection = facet_selection_for(request, site)
         self.assertEqual(selection.collections, [self.collection])
         self.assertEqual(selection.tags, [self.tag])
-        self.assertEqual(selection.page_types, [PublicationPageType.DATA])
+        self.assertEqual(selection.page_types, [PageTypeFacetValue(PublicationPageType.DATA, "Data")])
 
     def test_get_facet_selection_from_request__multiple_values(self):
         request = RequestFactory().get("/", {"collection": [self.collection.slug, self.other_collection.slug]})

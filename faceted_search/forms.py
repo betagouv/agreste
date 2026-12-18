@@ -3,6 +3,7 @@ from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 from dsfr.forms import DsfrBaseForm
 
+from faceted_search.facets import PageTypeFacetValue
 from faceted_search.search import RANK_BY_DATE, RANK_BY_RELEVANCE
 from publications.models import Collection, PublicationPageType, Theme
 from sites_conformes.blog.models import Category, Organization, Person
@@ -17,6 +18,21 @@ def _facet_field(queryset, to_field_name: str | None = "slug") -> forms.ModelMul
     return forms.ModelMultipleChoiceField(
         queryset=queryset,
         to_field_name=to_field_name,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
+def _page_type_facet_field() -> forms.TypedMultipleChoiceField:
+    """Like ``_facet_field``, but for fixed ``PublicationPageType`` codes (not a model).
+
+    Cleaned values are ``PageTypeFacetValue`` instances, parallel to how
+    ``ModelMultipleChoiceField`` cleans to model instances.
+    """
+    labels = dict(PublicationPageType.choices)
+    return forms.TypedMultipleChoiceField(
+        choices=PublicationPageType.choices,
+        coerce=lambda code: PageTypeFacetValue(slug=code, name=str(labels[code])),
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
@@ -76,11 +92,7 @@ class FacetedSearchForm(DsfrBaseForm):
     category = _facet_field(Category.objects.all())
     collection = _facet_field(Collection.objects.all())
     theme = _facet_field(Theme.objects.all())
-    page_type = forms.MultipleChoiceField(
-        choices=PublicationPageType.choices,
-        required=False,
-        widget=forms.CheckboxSelectMultiple,
-    )
+    page_type = _page_type_facet_field()
     tag = _facet_field(Tag.objects.all())
     source = _facet_field(Organization.objects.all())
     author = _facet_field(Person.objects.all(), to_field_name=None)
