@@ -10,18 +10,25 @@
         {% if result.search_description %}<p class="fr-card__desc">{{ result.search_description }}</p>{% endif %}
         {% with post=result.specific %}
           {% with themes=post.themes.all %}
-            {% if themes %}
+            {% if post.page_type and post.page_type != "other" or themes %}
               <div class="fr-card__start">
-                <ul class="fr-tags-group">
-                  {% for theme in themes|slice:":4" %}
-                    <li>{% dsfr_tag label=theme.name %}</li>
-                  {% endfor %}
-                  {% if themes|length > 4 %}
-                    {% with extra=themes|length|add:"-4"|stringformat:"s" %}
-                      <li>{% dsfr_tag label="+"|add:extra %}</li>
-                    {% endwith %}
-                  {% endif %}
-                </ul>
+                {% if post.page_type and post.page_type != "other" %}
+                  <ul class="fr-badge-group">
+                    <li>{% dsfr_badge label=post.get_page_type_display extra_classes="fr-badge--sm" %}</li>
+                  </ul>
+                {% endif %}
+                {% if themes %}
+                  <ul class="fr-tags-group">
+                    {% for theme in themes|slice:":4" %}
+                      <li>{% dsfr_tag label=theme.name %}</li>
+                    {% endfor %}
+                    {% if themes|length > 4 %}
+                      {% with extra=themes|length|add:"-4"|stringformat:"s" %}
+                        <li>{% dsfr_tag label="+"|add:extra %}</li>
+                      {% endwith %}
+                    {% endif %}
+                  </ul>
+                {% endif %}
               </div>
             {% endif %}
           {% endwith %}

@@ -104,6 +104,7 @@ class FacetedSearchEmptyFacetTest(FacetedSearchPaginationTestBase):
         empty_messages = {
             "filter-theme": gettext("No themes corresponding to this search"),
             "filter-collection": gettext("No collections corresponding to this search"),
+            "filter-page-type": gettext("No page types corresponding to this search"),
         }
         for accordion_id, empty_message in empty_messages.items():
             with self.subTest(accordion_id=accordion_id):

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 15:01+0100\n"
+"POT-Creation-Date: 2026-12-17 16:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -49,6 +49,9 @@ msgstr "Thématiques"
 msgid "Collections"
 msgstr "Collections"
 
+msgid "Type of page"
+msgstr "Type de page"
+
 msgid "Categories"
 msgstr "Catégories"
 
@@ -70,6 +73,9 @@ msgstr "Aucune thématique ne correspond à cette recherche"
 msgid "No collections corresponding to this search"
 msgstr "Aucune collection ne correspond à cette recherche"
 
+msgid "No page types corresponding to this search"
+msgstr "Aucun type de page ne correspond à cette recherche"
+
 msgid "No categories corresponding to this search"
 msgstr "Aucune catégorie ne correspond à cette recherche"
 
@@ -87,6 +93,10 @@ msgstr "Réinitialiser les filtres"
 
 msgid "Published on"
 msgstr "Publié le"
+
+#, python-format
+msgid "No. %(issue_number)s"
+msgstr "n° %(issue_number)s"
 
 msgid "Source"
 msgstr "Source"
@@ -126,3 +136,6 @@ msgid "Try other search words, or select different filters in the sidebar."
 msgstr ""
 "Essayez d’autres mots à chercher, ou sélectionnez des filtres différents "
 "dans la barre latérale."
+
+msgid "Data"
+msgstr "Données"

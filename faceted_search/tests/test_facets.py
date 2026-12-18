@@ -29,6 +29,7 @@ from wagtail.test.utils import WagtailPageTestCase
 from faceted_search.facets import (
     ENABLED_FACETS,
     FacetSelection,
+    PageTypeFacetValue,
     compute_facet_result_counts,
     get_facet_context,
     get_facet_selection_from_form,
@@ -36,6 +37,7 @@ from faceted_search.facets import (
 from faceted_search.forms import FacetedSearchForm
 from faceted_search.search import RANK_BY_RELEVANCE
 from faceted_search.views import FacetedSearchResultsView
+from publications.models import PublicationPageType
 from publications.tests.factories import (
     CollectionFactory,
     GeographicLevelFactory,
@@ -66,6 +68,8 @@ FILTER_CASES = [
     },
 ]
 
+_TREE_FACETS = frozenset({"collection", "theme"})
+
 
 def _all_facets_disabled() -> dict[str, bool]:
     return dict.fromkeys(ENABLED_FACETS, False)
@@ -94,6 +98,20 @@ def get_post_titles_in_response(response) -> list[str]:
 class FacetedSearchTestBase(PublicationIndexPageFilterTestBase):
     filter_cases = FILTER_CASES
     search_query = "Post"
+
+    @classmethod
+    def setup_taxonomy_filter_fixtures(cls):
+        super().setup_taxonomy_filter_fixtures()
+        cls.post_with_page_type_data = cls.entry_page_factory(
+            parent=cls.index,
+            owner=cls.admin,
+            page_type=PublicationPageType.DATA,
+        )
+        cls.post_with_page_type_source = cls.entry_page_factory(
+            parent=cls.index,
+            owner=cls.admin,
+            page_type=PublicationPageType.SOURCE,
+        )
 
     def search_url(self, query=None, **params):
         query = self.search_query if query is None else query
@@ -143,7 +161,7 @@ class FacetedSearchContextTest(FacetedSearchTestBase):
                     request, selection=FacetSelection(), rank_by=RANK_BY_RELEVANCE, enabled_facets=enabled_flags
                 )
                 self.assertTrue(context["enabled_facets"][facet])
-                if facet in ("collection", "theme"):
+                if facet in _TREE_FACETS:
                     self.assertIn(expected_item, list(tree_nodes(context[f"{facet}_tree"])))
                 else:
                     self.assertIn(expected_item, list(context[f"{facet}s"]))
@@ -163,6 +181,18 @@ class FacetedSearchContextTest(FacetedSearchTestBase):
             )
             self.assertTrue(context["enabled_facets"]["source"])
             self.assertIn(self.organization, list(context["sources"]))
+
+        with self.subTest("page_type"):
+            enabled_flags = {**_all_facets_disabled(), "page_type": True}
+            context = get_facet_context(
+                request, selection=FacetSelection(), rank_by=RANK_BY_RELEVANCE, enabled_facets=enabled_flags
+            )
+            self.assertTrue(context["enabled_facets"]["page_type"])
+            self.assertIn(PageTypeFacetValue(PublicationPageType.DATA, "Data"), context["page_types"])
+            self.assertIn(PageTypeFacetValue(PublicationPageType.SOURCE, "Source"), context["page_types"])
+            # No ``q`` → no counts in the sidebar (``result_count`` stays unset).
+            for option in context["page_types"]:
+                self.assertIsNone(option.result_count)
 
     def test_collection_and_theme_filter_context_is_hierarchical(self):
         parent_collection = CollectionFactory(locale=self.index.locale, name="Parent collection")
@@ -198,12 +228,17 @@ class FacetedSearchContextTest(FacetedSearchTestBase):
 
             with self.subTest(facet):
                 self.assertFalse(context["enabled_facets"][facet])
-                self.assertNotIn(f"{facet}s", context)
+                if facet in _TREE_FACETS:
+                    self.assertNotIn(f"{facet}_tree", context)
+                else:
+                    self.assertNotIn(f"{facet}s", context)
 
         self.assertFalse(context["enabled_facets"]["author"])
         self.assertNotIn("authors", context)
         self.assertFalse(context["enabled_facets"]["source"])
         self.assertNotIn("sources", context)
+        self.assertFalse(context["enabled_facets"]["page_type"])
+        self.assertNotIn("page_types", context)
 
     def test_show_search_facets_follows_enabled_flags(self):
         request = RequestFactory().get("/")
@@ -350,6 +385,32 @@ class FacetedSearchQueryTest(FacetedSearchTestBase):
         response = self.client.get(self.search_url(collection=[self.collection.slug, "nonexistent"]))
         self.assertEqual(response.status_code, 404)
 
+    def test_invalid_page_type_returns_404(self):
+        response = self.client.get(self.search_url(page_type="not-a-type"))
+        self.assertEqual(response.status_code, 404)
+
+    def test_page_type_filter_single_value(self):
+        post_without_search_match = self.entry_page_factory(
+            parent=self.index,
+            owner=self.admin,
+            title="Annual Report",
+            slug="annual-report-no-search-match-page-type",
+            page_type=PublicationPageType.DATA,
+        )
+        response = self.client.get(self.search_url(page_type=PublicationPageType.DATA))
+        self.assertEqual(response.status_code, 200)
+        post_titles = get_post_titles_in_response(response)
+        self.assertIn(self.post_with_page_type_data.title, post_titles)
+        self.assertNotIn(self.post_with_page_type_source.title, post_titles)
+        self.assertNotIn(post_without_search_match.title, post_titles)
+
+    def test_page_type_filter_multiple_values(self):
+        response = self.client.get(self.search_url(page_type=[PublicationPageType.DATA, PublicationPageType.SOURCE]))
+        self.assertEqual(response.status_code, 200)
+        post_titles = get_post_titles_in_response(response)
+        self.assertIn(self.post_with_page_type_data.title, post_titles)
+        self.assertIn(self.post_with_page_type_source.title, post_titles)
+
     def test_invalid_author_id_returns_404(self):
         response = self.client.get(self.search_url(author="not-an-id"))
         self.assertEqual(response.status_code, 404)
@@ -387,13 +448,18 @@ class FacetedSearchQueryTest(FacetedSearchTestBase):
         older = self._dated_post("Post from 2023", "post-from-2023", 2023)
         newer = self._dated_post("Post from 2025", "post-from-2025", 2025)
         mid = self._dated_post("Post from June 2024", "post-from-june-2024", 2024, 6, 15)
-        response = self.client.get(self.search_url(date_from="2024-01-01", date_to="2024-12-31"))
-        self.assertEqual(response.status_code, 200)
-        post_titles = get_post_titles_in_response(response)
-        self.assertIn(self.post_with_collection.title, post_titles)
-        self.assertIn(mid.title, post_titles)
-        self.assertNotIn(older.title, post_titles)
-        self.assertNotIn(newer.title, post_titles)
+        bounds = {"date_from": "2024-01-01", "date_to": "2024-12-31"}
+
+        def titles_for(query):
+            response = self.client.get(self.search_url(query=query, **bounds))
+            self.assertEqual(response.status_code, 200)
+            return get_post_titles_in_response(response)
+
+        # Query each title so pagination (10/page) cannot hide the match among "Post N" fixtures.
+        self.assertIn(self.post_with_collection.title, titles_for(self.post_with_collection.title))
+        self.assertIn(mid.title, titles_for(mid.title))
+        self.assertNotIn(older.title, titles_for(older.title))
+        self.assertNotIn(newer.title, titles_for(newer.title))
 
     def test_date_range_same_day_is_inclusive(self):
         response = self.client.get(self.search_url(date_from="2024-01-01", date_to="2024-01-01"))
@@ -517,11 +583,19 @@ class FacetedSearchGetFacetSelectionTest(FacetedSearchTestBase):
     We use a dummy request rather than a real client request, to save test running time."""
 
     def test_get_facet_selection_from_request__single_value(self):
-        request = RequestFactory().get("/", {"collection": self.collection.slug, "tag": self.tag.slug})
+        request = RequestFactory().get(
+            "/",
+            {
+                "collection": self.collection.slug,
+                "tag": self.tag.slug,
+                "page_type": PublicationPageType.DATA,
+            },
+        )
         site = Site.objects.get(is_default_site=True)
         selection = facet_selection_for(request, site)
         self.assertEqual(selection.collections, [self.collection])
         self.assertEqual(selection.tags, [self.tag])
+        self.assertEqual(selection.page_types, [PageTypeFacetValue(PublicationPageType.DATA, "Data")])
 
     def test_get_facet_selection_from_request__multiple_values(self):
         request = RequestFactory().get("/", {"collection": [self.collection.slug, self.other_collection.slug]})
@@ -676,6 +750,29 @@ class FacetedSearchCountComputingTest(FacetedSearchTestBase):
         # fixture post_with_author + 2 new posts
         self.assertEqual(counts["source"].get(self.organization.pk), 3)
 
+    def test_page_type_counts(self):
+        for index in range(2):
+            self.entry_page_factory(
+                parent=self.index,
+                owner=self.admin,
+                title=f"Post page-type count {index}",
+                slug=f"post-page-type-count-{index}",
+                page_type=PublicationPageType.DATA,
+            )
+        request = self.search_request()
+        site = Site.objects.get(is_default_site=True)
+        selection = facet_selection_for(request, site)
+        counts = compute_facet_result_counts(
+            request,
+            site,
+            self.search_query,
+            selection,
+            rank_by=RANK_BY_RELEVANCE,
+            enabled_facets={**_all_facets_disabled(), "page_type": True},
+        )
+        # fixture post_with_page_type_data + 2 new posts
+        self.assertEqual(counts["page_type"].get(PublicationPageType.DATA), 3)
+
 
 class FacetedSearchCountZeroesTest(FacetedSearchTestBase):
     """With ``query``, hide unselected zeroes; keep selected zeroes."""
@@ -791,6 +888,15 @@ class FacetedSearchSelectionCountTest(FacetedSearchTestBase):
         self.assertEqual(
             date_btn.select_one(".agr-facet-accordion__selection").get_text(strip=True),
             self._selection_text(1),
+        )
+
+    def test_page_type_selection_count_appears_under_page_type_title(self):
+        response = self.client.get(self.search_url(page_type=[PublicationPageType.DATA, PublicationPageType.SOURCE]))
+        soup = BeautifulSoup(response.content, "html.parser")
+        page_type_btn = soup.select_one("#filter-page-type").find_parent("section").select_one(".fr-accordion__btn")
+        self.assertEqual(
+            page_type_btn.select_one(".agr-facet-accordion__selection").get_text(strip=True),
+            self._selection_text(2),
         )
 
 
@@ -986,9 +1092,13 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
     """Test that search result items display metadata (date, themes, collections)."""
 
     def _result_item(self, title, **params):
+        # Search the exact title so pagination cannot hide it among other "Post …" hits.
+        params.setdefault("query", title)
         response = self.client.get(self.search_url(**params))
         soup = BeautifulSoup(response.content, "html.parser")
-        return soup.find("a", string=title).find_parent("li")
+        link = soup.find("a", string=title)
+        self.assertIsNotNone(link, f"No search result link for {title!r}")
+        return link.find_parent("li")
 
     def test_search_results_show_publication_date(self):
         result_li = self._result_item(self.post_with_collection.title)
@@ -1008,6 +1118,16 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
         result_li = self._result_item(self.post_with_theme.title)
         theme_tags = [tag.get_text(strip=True) for tag in result_li.select(".fr-tag")]
         self.assertIn(self.theme.name, theme_tags)
+
+    def test_search_results_show_page_type_as_badge(self):
+        result_li = self._result_item(self.post_with_page_type_data.title)
+        badges = [badge.get_text(strip=True) for badge in result_li.select(".fr-badge")]
+        self.assertEqual(badges, [gettext("Data")])
+
+    def test_search_results_omit_page_type_badge_for_other(self):
+        result_li = self._result_item(self.post_with_collection.title)
+        self.assertEqual(self.post_with_collection.page_type, PublicationPageType.OTHER)
+        self.assertEqual(result_li.select(".fr-badge"), [])
 
     def test_search_results_show_collection_in_detail_and_theme_as_tag(self):
         post = self.entry_page_factory(
@@ -1098,6 +1218,7 @@ class FacetedSearchResultsDisplayTest(FacetedSearchTestBase):
         self.assertIsNotNone(result_li.select_one(".fr-card"))
         self.assertIsNone(result_li.select_one(".fr-card__detail"))
         self.assertEqual(result_li.select(".fr-tag"), [])
+        self.assertEqual(result_li.select(".fr-badge"), [])
         self.assertEqual(result_li.select_one(".fr-card__desc").get_text(strip=True), "A plain description")
         self.assertIsNone(result_li.select_one(".agr-result-metadata"))
 

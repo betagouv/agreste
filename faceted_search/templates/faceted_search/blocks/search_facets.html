@@ -2,6 +2,7 @@
 
 {% translate "Themes" as theme_title %}
 {% translate "Collections" as collection_title %}
+{% translate "Type of page" as page_type_title %}
 {% translate "Categories" as category_title %}
 {% translate "Tags" as tag_title %}
 {% translate "Authors" as author_title %}
@@ -10,6 +11,7 @@
 
 {% translate "No themes corresponding to this search" as theme_empty %}
 {% translate "No collections corresponding to this search" as collection_empty %}
+{% translate "No page types corresponding to this search" as page_type_empty %}
 {% translate "No categories corresponding to this search" as category_empty %}
 {% translate "No tags corresponding to this search" as tag_empty %}
 {% translate "No authors corresponding to this search" as author_empty %}
@@ -23,6 +25,11 @@
   {% if enabled_facets.date %}
     {% render_to_string "faceted_search/blocks/facet_date.html" as date_content %}
     {% include "faceted_search/blocks/facet_accordion.html" with id="filter-date" title=date_title content=date_content selected_count=selected_date_count only %}
+  {% endif %}
+
+  {% if enabled_facets.page_type %}
+    {% render_to_string "faceted_search/blocks/facet_value_list.html" facet="page_type" items=page_types selected_values=selected_page_types empty_message=page_type_empty as page_type_content %}
+    {% include "faceted_search/blocks/facet_accordion.html" with id="filter-page-type" title=page_type_title content=page_type_content selected_count=selected_page_types|length only %}
   {% endif %}
 
   {% if enabled_facets.theme %}

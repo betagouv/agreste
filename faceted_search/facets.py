@@ -13,7 +13,7 @@ from wagtail.models import Site
 from wagtail.search.backends.base import BaseSearchResults
 
 from faceted_search.search import searchable_pages
-from publications.models import Collection, PublicationPage, Theme
+from publications.models import Collection, PublicationPage, PublicationPageType, Theme
 from sites_conformes.blog.models import BlogEntryPage, Category, Organization, Person
 from sites_conformes.core.models import ContentPage, Tag
 
@@ -22,6 +22,7 @@ ENABLED_FACETS: dict[str, bool] = {
     "category": False,
     "collection": True,
     "theme": True,
+    "page_type": True,
     "tag": False,
     "author": False,
     "source": False,
@@ -30,10 +31,35 @@ ENABLED_FACETS: dict[str, bool] = {
 
 
 @dataclass
+class PageTypeFacetValue:
+    """Flat facet option for ``PublicationPage.page_type`` (not a taxonomy model)."""
+
+    # Choice code (e.g. "data"), not a Wagtail slug. Named ``slug`` so this
+    # duck-types with taxonomy options for the shared facet checkbox templates.
+    slug: str
+    name: str
+    result_count: int | None = None
+
+    @property
+    def pk(self):
+        # Same key ``_set_result_counts`` uses for taxonomy models (their pk).
+        return self.slug
+
+    def __eq__(self, other):
+        if isinstance(other, PageTypeFacetValue):
+            return self.slug == other.slug
+        return NotImplemented
+
+    def __hash__(self):
+        return hash(self.slug)
+
+
+@dataclass
 class FacetSelection:
     categories: list[Category] = field(default_factory=list)
     collections: list[Collection] = field(default_factory=list)
     themes: list[Theme] = field(default_factory=list)
+    page_types: list[PageTypeFacetValue] = field(default_factory=list)
     tags: list[Tag] = field(default_factory=list)
     sources: list[Organization] = field(default_factory=list)
     authors: list[Person] = field(default_factory=list)
@@ -74,6 +100,7 @@ def get_facet_selection_from_form(form) -> FacetSelection:
         categories=list(data["category"]),
         collections=list(data["collection"]),
         themes=list(data["theme"]),
+        page_types=list(data["page_type"]),
         tags=list(data["tag"]),
         sources=list(data["source"]),
         authors=list(data["author"]),
@@ -109,6 +136,15 @@ def apply_facet_selection(queryset, site, selection: FacetSelection, *, exclude_
             PublicationPage.objects.descendant_of(root)
             .live()
             .filter(themes__in=selection.themes)
+            .values_list("pk", flat=True)
+        )
+        queryset = queryset.filter(pk__in=matching_page_ids)
+
+    if selection.page_types and exclude_facet != "page_type":
+        matching_page_ids = (
+            PublicationPage.objects.descendant_of(root)
+            .live()
+            .filter(page_type__in=[value.slug for value in selection.page_types])
             .values_list("pk", flat=True)
         )
         queryset = queryset.filter(pk__in=matching_page_ids)
@@ -241,6 +277,20 @@ def _counts_for_sources(page_ids: list[int]) -> dict[int, int]:
     return {pk: count for pk, count in rows if pk is not None}
 
 
+def _counts_for_page_type(page_ids: list[int]) -> dict[str, int]:
+    """Among ``page_ids``, count how many publications have each ``page_type`` code."""
+    if not page_ids:
+        return {}
+    rows = (
+        PublicationPage.objects.filter(pk__in=page_ids)
+        .order_by()
+        .values("page_type")
+        .annotate(result_count=Count("pk", distinct=True))
+        .values_list("page_type", "result_count")
+    )
+    return {code: count for code, count in rows if code}
+
+
 def _search_without_given_facet(
     request, site, query: str, selection: FacetSelection, facet: str, *, rank_by: str
 ) -> BaseSearchResults:
@@ -259,7 +309,7 @@ def compute_facet_result_counts(
     *,
     enabled_facets: dict[str, bool],
     rank_by: str,
-) -> dict[str, dict[int, int]]:
+) -> dict[str, dict[Any, int]]:
     """Compute sidebar result counts for each enabled facet value.
 
     Returns ``{facet_name: {object_pk: count}}``, for example::
@@ -269,9 +319,11 @@ def compute_facet_result_counts(
         "tag": ...
         }
 
+    ``page_type`` counts are keyed by choice code (string), not primary key.
+
     See ``faceted_search/result_counts.md`` for how the counts are computed, with examples.
     """
-    counts: dict[str, dict[int, int]] = {}
+    counts: dict[str, dict[Any, int]] = {}
 
     if enabled_facets.get("category"):
         page_ids = _page_pks_from_search_results(
@@ -290,6 +342,12 @@ def compute_facet_result_counts(
             _search_without_given_facet(request, site, query, selection, "theme", rank_by=rank_by)
         )
         counts["theme"] = _counts_for_m2m_field(PublicationPage, page_ids, "themes")
+
+    if enabled_facets.get("page_type"):
+        page_ids = _page_pks_from_search_results(
+            _search_without_given_facet(request, site, query, selection, "page_type", rank_by=rank_by)
+        )
+        counts["page_type"] = _counts_for_page_type(page_ids)
 
     if enabled_facets.get("tag"):
         page_ids = _page_pks_from_search_results(
@@ -312,7 +370,7 @@ def compute_facet_result_counts(
     return counts
 
 
-def _set_result_counts(items, counts_by_pk: dict[int, int]) -> None:
+def _set_result_counts(items, counts_by_pk: dict[Any, int]) -> None:
     """Set ``result_count`` on each item from ``counts_by_pk`` (0 if missing)."""
     for item in items:
         item.result_count = counts_by_pk.get(item.pk, 0)
@@ -356,11 +414,12 @@ def _facet_value_tree(
     return _build_facet_value_tree(taxonomies, taxonomy_model, locale)
 
 
-def _set_facet_selection_result_counts(selection: FacetSelection, facet_counts: dict[str, dict[int, int]]) -> None:
+def _set_facet_selection_result_counts(selection: FacetSelection, facet_counts: dict[str, dict[Any, int]]) -> None:
     """Attach result counts to selected facet values (sidebar chips)."""
     _set_result_counts(selection.categories, facet_counts.get("category", {}))
     _set_result_counts(selection.collections, facet_counts.get("collection", {}))
     _set_result_counts(selection.themes, facet_counts.get("theme", {}))
+    _set_result_counts(selection.page_types, facet_counts.get("page_type", {}))
     _set_result_counts(selection.tags, facet_counts.get("tag", {}))
     _set_result_counts(selection.sources, facet_counts.get("source", {}))
     _set_result_counts(selection.authors, facet_counts.get("author", {}))
@@ -395,12 +454,13 @@ def get_facet_context(
     - ``sources``: ``list[Organization]`` (flat).
     - ``collection_tree``: ``list[FacetValueNode]`` (hierarchical).
     - ``theme_tree``: ``list[FacetValueNode]`` (hierarchical).
+    - ``page_types``: ``list[PageTypeFacetValue]`` (flat).
 
     When ``query`` is set (search page with ``?q=``)
     -----------------------------------------------
     Result counts are attached as ``result_count`` (``int``) on:
 
-    - each item in ``categories`` / ``tags`` / ``authors`` / ``sources``;
+    - each item in ``categories`` / ``tags`` / ``authors`` / ``sources`` / ``page_types``;
     - each ``node.value`` in ``collection_tree`` / ``theme_tree``;
     - each object in the corresponding ``selected_*`` lists (for selected chips).
 
@@ -438,7 +498,7 @@ def get_facet_context(
 
     site = Site.find_for_request(request)
 
-    facet_counts: dict[str, dict[int, int]] = {}
+    facet_counts: dict[str, dict[Any, int]] = {}
     if query:
         facet_counts = compute_facet_result_counts(
             request, site, query, selection, enabled_facets=enabled_facets, rank_by=rank_by
@@ -511,12 +571,26 @@ def get_facet_context(
             selected=selection.themes,
         )
 
+    if enabled_facets.get("page_type"):
+        present = set(publication_pages.values_list("page_type", flat=True))
+        page_types = [
+            PageTypeFacetValue(slug=code, name=str(label))
+            for code, label in PublicationPageType.choices
+            if code in present
+        ]
+        if query:
+            page_type_counts = facet_counts.get("page_type", {})
+            _set_result_counts(page_types, page_type_counts)
+            page_types = _drop_zeroes(page_types, selected=selection.page_types)
+        context["page_types"] = page_types
+
     if query:
         _set_facet_selection_result_counts(selection, facet_counts)
 
     context["selected_categories"] = selection.categories
     context["selected_collections"] = selection.collections
     context["selected_themes"] = selection.themes
+    context["selected_page_types"] = selection.page_types
     context["selected_tags"] = selection.tags
     context["selected_sources"] = selection.sources
     context["selected_authors"] = selection.authors
